@@ -401,10 +401,11 @@ function subscribeToRoom() {
     presenceEl.textContent = unique.length
       ? "Here now: " + unique.join(", ")
       : "Nobody else is in this room right now.";
-  }, (err) => setStatus(friendlyError(err), "error"));
+  }, (err) => { /* presence is best-effort — a denied presence read must not block chat */ });
 
   // Presence: mark me here, remove me automatically when I disconnect.
-  set(myPresenceRef, { name: displayName, ts: Date.now() }).catch((err) => setStatus(friendlyError(err), "error"));
+  // Best-effort only: if the rules do not allow presence, chat still works.
+  set(myPresenceRef, { name: displayName, ts: Date.now() }).catch(() => {});
   onDisconnect(myPresenceRef).remove().catch(() => { /* presence cleanup is best-effort */ });
 
   $("roomCodeBig").textContent = roomCode;
