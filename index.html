@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Waystation — live chat</title>
+<style>
+  :root {
+    --bg: #0c0e0d;
+    --panel: #161a18;
+    --panel-2: #1e2320;
+    --ink: #ddd6c8;
+    --muted: #8f938a;
+    --line: #2c332e;
+    --amber: #c98f3d;
+    --amber-soft: #d9b078;
+    --green: #7d9a7a;
+    --danger: #c47a6d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(ellipse 70% 45% at 50% 0%, rgba(201, 143, 61, 0.13), transparent 65%),
+      radial-gradient(ellipse 120% 90% at 50% 110%, rgba(20, 28, 34, 0.9), transparent 70%),
+      var(--bg);
+    color: var(--ink);
+    font-family: Georgia, "Times New Roman", serif;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  body, input, button { font-size: 16px; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 20px 16px 40px; }
+  header { text-align: center; margin-bottom: 18px; }
+  header .lantern { display: flex; justify-content: center; margin: 10px 0 4px; }
+  header .lantern .flame {
+    width: 10px; height: 14px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+    background: var(--amber-soft);
+    box-shadow: 0 0 18px 6px rgba(201, 143, 61, 0.45), 0 0 42px 14px rgba(201, 143, 61, 0.16);
+    animation: flicker 4s ease-in-out infinite;
+  }
+  @keyframes flicker {
+    0%, 100% { opacity: 1; box-shadow: 0 0 18px 6px rgba(201, 143, 61, 0.45), 0 0 42px 14px rgba(201, 143, 61, 0.16); }
+    45% { opacity: 0.82; box-shadow: 0 0 14px 5px rgba(201, 143, 61, 0.35), 0 0 34px 11px rgba(201, 143, 61, 0.12); }
+    60% { opacity: 0.95; }
+  }
+  h1 { margin: 6px 0 2px; font-size: 28px; letter-spacing: .08em; font-weight: normal; text-transform: uppercase; }
+  .tagline { color: var(--muted); margin: 0; font-style: italic; }
+  .card {
+    background: rgba(22, 26, 24, 0.92);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px;
+    margin-bottom: 14px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+  label { display: block; margin: 14px 0 6px; color: var(--amber-soft); font-size: 14px; letter-spacing: .06em; text-transform: uppercase; }
+  input[type="text"], input[type="tel"] {
+    width: 100%;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--ink);
+    font-family: inherit;
+  }
+  input:focus { outline: 2px solid var(--amber); outline-offset: 1px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .chip {
+    padding: 8px 14px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--panel-2);
+    color: var(--ink); cursor: pointer; font-family: inherit;
+  }
+  .chip[aria-pressed="true"] { border-color: var(--amber); color: var(--amber-soft); }
+  .code-input {
+    font-size: 28px; letter-spacing: .35em; text-align: center;
+    font-family: ui-monospace, "Courier New", monospace;
+  }
+  .hint { color: var(--muted); font-size: 14px; margin: 6px 0 0; }
+  button.primary, button.ghost, button.danger {
+    font-family: inherit; cursor: pointer; border-radius: 10px; padding: 12px 16px;
+  }
+  button.primary {
+    width: 100%; margin-top: 18px; border: 1px solid var(--amber); 
+    background: #2b2118; color: var(--amber-soft); font-weight: bold; font-size: 17px;
+    letter-spacing: .04em;
+  }
+  button.primary:disabled { opacity: .5; cursor: not-allowed; }
+  button.ghost { background: transparent; border: 1px solid var(--line); color: var(--ink); }
+  button.danger { background: transparent; border: 1px solid var(--danger); color: var(--danger); }
+  .status {
+    border-radius: 10px; padding: 10px 12px; margin-bottom: 14px;
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--muted);
+  }
+  .status.error { border-color: var(--danger); color: #f2b8ac; }
+  .status.ok { border-color: var(--green); color: #cfe3c2; }
+  .banner {
+    border: 1px dashed var(--amber); color: var(--amber-soft);
+    border-radius: 10px; padding: 12px; margin-bottom: 14px; background: #2a2113;
+  }
+  .banner code { color: var(--ink); }
+  [hidden] { display: none !important; }
+  .roombar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+  .roomcode { font-size: 26px; letter-spacing: .3em; font-family: ui-monospace, "Courier New", monospace; }
+  .roomcode small { display: block; font-size: 12px; letter-spacing: .08em; color: var(--muted); font-family: Georgia, serif; }
+  .presence { color: var(--green); font-size: 14px; margin-top: 8px; }
+  #messages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; min-height: 120px; }
+  #messages li {
+    background: var(--panel-2); border: 1px solid var(--line);
+    border-radius: 12px; padding: 10px 12px; max-width: 88%;
+  }
+  #messages li.own { align-self: flex-end; background: #262019; border-color: #4a3d28; }
+  #messages li .meta { font-size: 13px; color: var(--muted); margin-bottom: 2px; }
+  #messages li .meta b { color: var(--amber-soft); }
+  #messages li.own .meta b { color: var(--amber); }
+  #messages li .text { overflow-wrap: anywhere; white-space: pre-wrap; }
+  .empty { color: var(--muted); text-align: center; padding: 18px 0; font-style: italic; }
+  .composer { display: flex; gap: 8px; margin-top: 14px; }
+  .composer input { flex: 1; }
+  .composer button { flex: none; }
+  .charcount { color: var(--muted); font-size: 13px; text-align: right; margin-top: 4px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  footer { color: var(--muted); font-size: 13px; text-align: center; margin-top: 20px; }
+  @media (max-width: 520px) {
+    h1 { font-size: 24px; }
+    .code-input { font-size: 24px; }
+    #messages li { max-width: 96%; }
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "firebase/app": "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js",
+    "firebase/auth": "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js",
+    "firebase/database": "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js"
+  }
+}
+</script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="lantern" aria-hidden="true"><span class="flame"></span></div>
+    <h1>The Waystation</h1>
+    <p class="tagline">live chat &mdash; the lantern stays lit for wandering storytellers.</p>
+  </header>
+
+  <div id="configBanner" class="banner" hidden>
+    <strong>This page is not connected yet.</strong><br>
+    The Firebase config in this file is still a placeholder. Open
+    <code>index.html</code>, find <code>FIREBASE_CONFIG</code> near the top of the
+    script, and paste in your own Firebase web app config. See <code>README.md</code>.
+  </div>
+
+  <div id="status" class="status" role="status">Enter a name and a 6-digit room code to join.</div>
+
+  <!-- Join screen -->
+  <section id="joinScreen" class="card" aria-label="Join a room">
+    <label for="nameInput">Your name</label>
+    <input id="nameInput" type="text" value="Cole" maxlength="50" autocomplete="off" placeholder="Cole">
+    <div class="chips" role="group" aria-label="Pick a name">
+      <button type="button" class="chip" data-name="Cole" aria-pressed="true">Cole</button>
+      <button type="button" class="chip" data-name="Dean" aria-pressed="false">Dean</button>
+      <button type="button" class="chip" data-name="Alesiana" aria-pressed="false">Alesiana</button>
+    </div>
+
+    <label for="codeInput">Room code</label>
+    <input id="codeInput" class="code-input" type="tel" inputmode="numeric" autocomplete="one-time-code"
+           maxlength="6" minlength="6" placeholder="000000" aria-describedby="codeHint">
+    <p id="codeHint" class="hint">Exactly 6 digits, leading zeros allowed. The code is the room name &mdash; not a password. Anyone who knows it can join.</p>
+
+    <button id="joinBtn" class="primary" type="button">Join the room</button>
+    <p class="hint">No account needed. You sign in anonymously, just for this visit.</p>
+  </section>
+
+  <!-- Chat screen -->
+  <section id="chatScreen" hidden aria-label="Chat room">
+    <div class="card">
+      <div class="roombar">
+        <div class="roomcode"><small>ROOM</small><span id="roomCodeBig">&mdash;</span></div>
+        <div class="row" style="margin-top:0">
+          <button id="copyInviteBtn" class="ghost" type="button">Copy invite link</button>
+          <button id="leaveBtn" class="ghost" type="button">Leave room</button>
+        </div>
+      </div>
+      <div id="presence" class="presence" aria-live="polite"></div>
+    </div>
+
+    <div class="card">
+      <ul id="messages" aria-live="polite"></ul>
+      <p id="emptyNote" class="empty">The room is quiet. The lantern is lit.</p>
+      <form id="composer" class="composer">
+        <input id="messageInput" type="text" maxlength="500" autocomplete="off"
+               placeholder="Write a message&hellip;" aria-label="Write a message">
+        <button class="primary" type="submit" style="width:auto;margin-top:0">Send</button>
+      </form>
+      <div id="charCount" class="charcount">0 / 500</div>
+      <div class="row">
+        <button id="clearBtn" class="danger" type="button">Clear this room&rsquo;s messages</button>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Messages live in Firebase, not in this page. Clear the room when you are done,
+    and use a fresh code next time.
+  </footer>
+</div>
+
+<script type="module">
+import { initializeApp } from "firebase/app";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "firebase/auth";
+import {
+  getDatabase, ref, push, set, remove, onChildAdded, onValue,
+  query, orderByChild, limitToLast, onDisconnect
+} from "firebase/database";
+
+/* ============================================================================
+   FIREBASE_CONFIG — PASTE YOUR OWN CONFIG HERE
+   ----------------------------------------------------------------------------
+   In the Firebase console: Project settings > Your apps > Web app > copy the
+   firebaseConfig object and paste its values below, replacing every
+   "PASTE_YOUR_..." value. Do NOT paste a private key or service-account
+   file here — this is the public web config only.
+   ========================================================================== */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyC6TyHicCOBe3duWPAfcMFd9K7Ds0Zi0T0",
+  authDomain: "waystation-chat.firebaseapp.com",
+  databaseURL: "https://waystation-chat-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "waystation-chat",
+  storageBucket: "waystation-chat.firebasestorage.app",
+  messagingSenderId: "432429767959",
+  appId: "1:432429767959:web:7b12c85efa5b497417eb52"
+};
+
+const MAX_TEXT = 500;
+const PLACEHOLDER = (v) => typeof v !== "string" || v === "" || v.startsWith("PASTE_YOUR_");
+const configIsPlaceholder = Object.values(FIREBASE_CONFIG).some(PLACEHOLDER);
+
+const $ = (id) => document.getElementById(id);
+const statusEl = $("status");
+const bannerEl = $("configBanner");
+const joinScreen = $("joinScreen");
+const chatScreen = $("chatScreen");
+const nameInput = $("nameInput");
+const codeInput = $("codeInput");
+const joinBtn = $("joinBtn");
+const messagesEl = $("messages");
+const emptyNote = $("emptyNote");
+const messageInput = $("messageInput");
+const charCount = $("charCount");
+const presenceEl = $("presence");
+
+let app = null;
+let auth = null;
+let db = null;
+let uid = null;
+let displayName = "Cole";
+let roomCode = "";
+let messagesRef = null;
+let presenceRef = null;
+let myPresenceRef = null;
+let unsubscribeMessages = null;
+let unsubscribePresence = null;
+const seenKeys = new Set();
+
+function setStatus(text, kind) {
+  statusEl.textContent = text;
+  statusEl.className = "status" + (kind ? " " + kind : "");
+}
+
+function friendlyError(err) {
+  const code = (err && err.code) || "";
+  if (code.includes("permission-denied") || code.includes("PERMISSION_DENIED")) {
+    return "Firebase said permission denied. Check the database rules in database.rules.json — they must be pasted into the Firebase console, and Anonymous sign-in must be enabled.";
+  }
+  if (code.includes("network") || code.includes("unavailable") || code.includes("failed-to-connect")) {
+    return "Could not reach Firebase. Check your internet connection and that the databaseURL in FIREBASE_CONFIG is right, then try again.";
+  }
+  if (code.includes("auth/")) {
+    return "Anonymous sign-in failed (" + code + "). In the Firebase console, go to Authentication > Sign-in method and enable Anonymous.";
+  }
+  if (code.includes("app/no-app") || code.includes("invalid-api-key") || code.includes("auth/invalid-api-key")) {
+    return "The Firebase config looks wrong. Double-check the values you pasted into FIREBASE_CONFIG.";
+  }
+  return "Something went wrong: " + (err && err.message ? err.message : String(err));
+}
+
+function validCode(value) {
+  return /^[0-9]{6}$/.test(value);
+}
+
+// Prefill ?room=123456 from the invite link.
+const params = new URLSearchParams(window.location.search);
+const roomParam = params.get("room");
+if (roomParam && validCode(roomParam)) {
+  codeInput.value = roomParam;
+}
+
+// Name chips.
+document.querySelectorAll(".chip").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    nameInput.value = chip.dataset.name;
+    document.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));
+  });
+});
+nameInput.addEventListener("input", () => {
+  document.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.name === nameInput.value.trim())));
+});
+
+codeInput.addEventListener("input", () => {
+  // Keep digits only; leading zeros are kept because this stays a string.
+  codeInput.value = codeInput.value.replace(/[^0-9]/g, "").slice(0, 6);
+});
+
+messageInput.addEventListener("input", () => {
+  charCount.textContent = messageInput.value.length + " / " + MAX_TEXT;
+});
+
+joinBtn.addEventListener("click", joinRoom);
+codeInput.addEventListener("keydown", (e) => { if (e.key === "Enter") joinRoom(); });
+
+function initFirebase() {
+  if (app) return true;
+  if (configIsPlaceholder) {
+    bannerEl.hidden = false;
+    setStatus("This page is not connected yet — the Firebase config is still a placeholder. See the note above.", "error");
+    return false;
+  }
+  try {
+    app = initializeApp(FIREBASE_CONFIG);
+    auth = getAuth(app);
+    db = getDatabase(app);
+    return true;
+  } catch (err) {
+    setStatus(friendlyError(err), "error");
+    return false;
+  }
+}
+
+async function joinRoom() {
+  displayName = nameInput.value.trim().slice(0, 50) || "Guest";
+  roomCode = codeInput.value.trim();
+
+  if (!validCode(roomCode)) {
+    setStatus("That room code needs exactly 6 digits — for example 042069. Leading zeros are fine.", "error");
+    codeInput.focus();
+    return;
+  }
+  if (!initFirebase()) return;
+
+  joinBtn.disabled = true;
+  setStatus("Joining room " + roomCode + "…");
+
+  try {
+    await signInAnonymously(auth);
+    // onAuthStateChanged fires once signed in; subscribe there so uid is set.
+    const stop = onAuthStateChanged(auth, (user) => {
+      if (user) {
+        uid = user.uid;
+        stop();
+        subscribeToRoom();
+      }
+    });
+    // Safety net: if the listener above already fired, uid is set by subscribe.
+    setTimeout(() => {
+      if (!uid && auth.currentUser) {
+        uid = auth.currentUser.uid;
+        subscribeToRoom();
+      }
+    }, 3000);
+  } catch (err) {
+    joinBtn.disabled = false;
+    setStatus(friendlyError(err), "error");
+  }
+}
+
+function subscribeToRoom() {
+  if (!uid || !roomCode) return;
+  messagesEl.innerHTML = "";
+  seenKeys.clear();
+  emptyNote.hidden = false;
+
+  messagesRef = ref(db, "rooms/" + roomCode + "/messages");
+  presenceRef = ref(db, "rooms/" + roomCode + "/presence");
+  myPresenceRef = ref(db, "rooms/" + roomCode + "/presence/" + uid);
+
+  const q = query(messagesRef, orderByChild("ts"), limitToLast(200));
+  unsubscribeMessages = onChildAdded(q, (snap) => {
+    const msg = snap.val();
+    if (!msg || typeof msg !== "object") return;
+    addMessage(snap.key, msg);
+  }, (err) => setStatus(friendlyError(err), "error"));
+
+  unsubscribePresence = onValue(presenceRef, (snap) => {
+    const val = snap.val() || {};
+    const names = Object.values(val)
+      .map((p) => (p && p.name ? String(p.name) : ""))
+      .filter(Boolean);
+    const unique = [...new Set(names)];
+    presenceEl.textContent = unique.length
+      ? "Here now: " + unique.join(", ")
+      : "Nobody else is in this room right now.";
+  }, (err) => setStatus(friendlyError(err), "error"));
+
+  // Presence: mark me here, remove me automatically when I disconnect.
+  set(myPresenceRef, { name: displayName, ts: Date.now() }).catch((err) => setStatus(friendlyError(err), "error"));
+  onDisconnect(myPresenceRef).remove().catch(() => { /* presence cleanup is best-effort */ });
+
+  $("roomCodeBig").textContent = roomCode;
+  joinScreen.hidden = true;
+  chatScreen.hidden = false;
+  setStatus("You are in room " + roomCode + " as " + displayName + ".", "ok");
+  joinBtn.disabled = false;
+  messageInput.focus();
+
+  // Keep the URL shareable without reloading.
+  const url = new URL(window.location.href);
+  url.searchParams.set("room", roomCode);
+  window.history.replaceState(null, "", url);
+}
+
+function addMessage(key, msg) {
+  if (seenKeys.has(key)) return;
+  seenKeys.add(key);
+  emptyNote.hidden = true;
+
+  const li = document.createElement("li");
+  if (msg.uid && msg.uid === uid) li.className = "own";
+
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  const author = document.createElement("b");
+  author.textContent = typeof msg.author === "string" && msg.author ? msg.author : "Someone";
+  const time = document.createElement("span");
+  const ts = typeof msg.ts === "number" ? msg.ts : Date.now();
+  time.textContent = " · " + new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  meta.append(author, time);
+
+  const text = document.createElement("div");
+  text.className = "text";
+  text.textContent = typeof msg.text === "string" ? msg.text : "";
+
+  li.append(meta, text);
+  messagesEl.append(li);
+  li.scrollIntoView({ block: "nearest" });
+}
+
+$("composer").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = messageInput.value.trim().slice(0, MAX_TEXT);
+  if (!text) return;
+  if (!messagesRef || !uid) {
+    setStatus("You are not in a room yet. Join a room first.", "error");
+    return;
+  }
+  messageInput.value = "";
+  charCount.textContent = "0 / " + MAX_TEXT;
+  try {
+    await push(messagesRef, { author: displayName, text, ts: Date.now(), uid });
+  } catch (err) {
+    setStatus(friendlyError(err), "error");
+  }
+  messageInput.focus();
+});
+
+$("copyInviteBtn").addEventListener("click", async () => {
+  const url = new URL(window.location.href);
+  url.searchParams.set("room", roomCode);
+  const link = url.toString();
+  try {
+    await navigator.clipboard.writeText(link);
+    setStatus("Invite link copied: " + link, "ok");
+  } catch {
+    window.prompt("Copy this invite link:", link);
+  }
+});
+
+$("leaveBtn").addEventListener("click", async () => {
+  const leftCode = roomCode;
+  await leaveRoom();
+  setStatus("You left room " + leftCode + ". Enter a code to join again.", "");
+});
+
+async function leaveRoom() {
+  try {
+    if (unsubscribeMessages) { unsubscribeMessages(); unsubscribeMessages = null; }
+    if (unsubscribePresence) { unsubscribePresence(); unsubscribePresence = null; }
+    if (myPresenceRef) { await remove(myPresenceRef).catch(() => {}); myPresenceRef = null; }
+  } finally {
+    messagesRef = null;
+    presenceRef = null;
+    roomCode = "";
+    chatScreen.hidden = true;
+    joinScreen.hidden = false;
+    messagesEl.innerHTML = "";
+    seenKeys.clear();
+    presenceEl.textContent = "";
+    const url = new URL(window.location.href);
+    url.searchParams.delete("room");
+    window.history.replaceState(null, "", url);
+  }
+}
+
+$("clearBtn").addEventListener("click", async () => {
+  if (!messagesRef || !roomCode) return;
+  if (!window.confirm("Clear every message in room " + roomCode + "? This cannot be undone.")) return;
+  // Remove messages one by one: the rules only allow deleting single
+  // messages, so a whole-room delete is done key by key.
+  const keys = [...seenKeys];
+  let failed = 0;
+  for (const key of keys) {
+    try { await remove(ref(db, "rooms/" + roomCode + "/messages/" + key)); }
+    catch { failed += 1; }
+  }
+  if (failed) {
+    setStatus("Cleared most messages, but " + failed + " could not be removed. Try again.", "error");
+  } else {
+    setStatus("Room " + roomCode + " is cleared.", "ok");
+  }
+});
+
+// Show the placeholder banner immediately, before anyone tries to join.
+if (configIsPlaceholder) {
+  bannerEl.hidden = false;
+  setStatus("This page is not connected yet — the Firebase config is still a placeholder. See the note above.", "error");
+}
+</script>
+</body>
+</html>
